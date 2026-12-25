@@ -1,0 +1,124 @@
+name: Build Spravodaj SSS PDF (Print CMYK & Web)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'issues/**'
+      - 'typst/**'
+      - '.github/workflows/build-spravodaj.yml'
+  workflow_dispatch:
+    inputs:
+      issue_slug:
+        description: 'Priečinok čísla (napr. 2026-01)'
+        required: false
+        default: 'latest'
+
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Typst
+        uses: typst-community/setup-typst@v4
+        with:
+          typst-version: latest
+
+      - name: Install Ghostscript and ICC profiles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript icc-profiles-free fonts-ibm-plex fonts-inter fonts-noto
+
+      - name: Download SIL OFL fonts (Source Serif 4, Source Sans 3, Literata)
+        run: |
+          mkdir -p ~/.local/share/fonts/spravodaj
+          curl -fsSL -o /tmp/source-serif.zip "https://github.com/adobe-fonts/source-serif/releases/download/4.005R/source-serif-4.005_Desktop.zip" || true
+          if [ -f /tmp/source-serif.zip ]; then
+            unzip -q -o /tmp/source-serif.zip -d /tmp/source-serif || true
+            find /tmp/source-serif -name "*.otf" -o -name "*.ttf" | xargs -r -I{} cp {} ~/.local/share/fonts/spravodaj/
+          fi
+          curl -fsSL -o /tmp/source-sans.zip "https://github.com/adobe-fonts/source-sans/releases/download/3.052R/source-sans-3.052_Desktop.zip" || true
+          if [ -f /tmp/source-sans.zip ]; then
+            unzip -q -o /tmp/source-sans.zip -d /tmp/source-sans || true
+            find /tmp/source-sans -name "*.otf" -o -name "*.ttf" | xargs -r -I{} cp {} ~/.local/share/fonts/spravodaj/
+          fi
+          fc-cache -fv
+
+      - name: Compile Print and Web PDFs with Typst
+        run: |
+          mkdir -p out
+          TARGET_DIR=""
+          if [ -n "${{ github.event.inputs.issue_slug }}" ] && [ "${{ github.event.inputs.issue_slug }}" != "latest" ]; then
+            TARGET_DIR="issues/${{ github.event.inputs.issue_slug }}"
+          elif [ -f "typst/main.typ" ]; then
+            TARGET_DIR="."
+          else
+            TARGET_DIR=$(find issues -maxdepth 2 -name "main.typ" -printf "%h\n" | sort | tail -n 1 | xargs -r dirname)
+          fi
+
+          if [ -z "$TARGET_DIR" ] || [ ! -f "$TARGET_DIR/typst/main.typ" ]; then
+            echo "Nenašiel sa súbor typst/main.typ"
+            exit 0
+          fi
+
+          echo "Kompilujem číslo z: $TARGET_DIR"
+          # Vnútro - web (sRGB)
+          typst compile --root "$TARGET_DIR" --input mode=web "$TARGET_DIR/typst/main.typ" out/spravodaj-web-rgb.pdf
+          # Vnútro - tlač (3mm bleed + orezové značky)
+          typst compile --root "$TARGET_DIR" --input mode=print "$TARGET_DIR/typst/main.typ" out/spravodaj-print-raw.pdf
+          # Obálka - tlač
+          if [ -f "$TARGET_DIR/typst/cover.typ" ]; then
+            typst compile --root "$TARGET_DIR" --input mode=print "$TARGET_DIR/typst/cover.typ" out/spravodaj-cover-raw.pdf
+          fi
+
+      - name: Convert Print PDF to CMYK (Coated FOGRA39 / PDF/X compatible) and optimize Web PDF
+        run: |
+          if [ -f out/spravodaj-print-raw.pdf ]; then
+            gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite \
+              -dCompatibilityLevel=1.6 \
+              -dProcessColorModel=/DeviceCMYK \
+              -sColorConversionStrategy=CMYK \
+              -dOverrideICC=true \
+              -dColorImageResolution=300 \
+              -dGrayImageResolution=300 \
+              -dMonoImageResolution=1200 \
+              -dAutoFilterColorImages=false \
+              -dColorImageFilter=/DCTEncode \
+              -dJPEGQ=92 \
+              -sOutputFile=out/spravodaj-print-cmyk.pdf \
+              out/spravodaj-print-raw.pdf
+          fi
+
+          if [ -f out/spravodaj-cover-raw.pdf ]; then
+            gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite \
+              -dCompatibilityLevel=1.6 \
+              -dProcessColorModel=/DeviceCMYK \
+              -sColorConversionStrategy=CMYK \
+              -dOverrideICC=true \
+              -dColorImageResolution=300 \
+              -sOutputFile=out/spravodaj-cover-cmyk.pdf \
+              out/spravodaj-cover-raw.pdf
+          fi
+
+          if [ -f out/spravodaj-web-rgb.pdf ]; then
+            gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite \
+              -dCompatibilityLevel=1.5 \
+              -dPDFSETTINGS=/ebook \
+              -dColorImageResolution=150 \
+              -dGrayImageResolution=150 \
+              -sOutputFile=out/spravodaj-web-optimized.pdf \
+              out/spravodaj-web-rgb.pdf
+          fi
+
+      - name: Upload PDF artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: spravodaj-sss-pdfs
+          path: |
+            out/spravodaj-print-cmyk.pdf
+            out/spravodaj-cover-cmyk.pdf
+            out/spravodaj-web-optimized.pdf
+            out/spravodaj-web-rgb.pdf
+          if-no-files-found: warn

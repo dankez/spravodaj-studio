@@ -1,0 +1,44 @@
+{
+  "name": "@spravodaj/server",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "test": "tsx --test src/server.test.ts"
+  },
+  "dependencies": {
+    "@spravodaj/shared": "*",
+    "compression": "^1.8.2",
+    "cors": "^2.8.5",
+    "dictionary-cs": "^4.0.0",
+    "dictionary-sk": "^2.0.0",
+    "docx": "^9.20.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jszip": "^3.10.1",
+    "mammoth": "^1.8.0",
+    "marked": "^18.4.4",
+    "multer": "^1.4.5-lts.1",
+    "nspell": "^2.1.5",
+    "postal-mime": "^2.4.7",
+    "sharp": "^0.35.6",
+    "uuid": "^11.0.5",
+    "ws": "^8.18.0",
+    "yjs": "^13.6.20"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.10.5",
+    "@types/uuid": "^10.0.0",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
