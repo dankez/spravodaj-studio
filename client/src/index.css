@@ -2,21 +2,242 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =====================================================================
+ * Google Stitch Design System Tokens (project 5516398752382748636)
+ * Default: Daylight Editorial | Toggle: Dark Editorial (html.dark)
+ * ===================================================================== */
+:root {
+  color-scheme: light;
+  --sss-canvas: #eceae4;
+  --sss-sidebar: #f8f7f4;
+  --sss-surface: #ffffff;
+  --sss-surface-muted: #f3f1ec;
+  --sss-hover: #f1efea;
+  --sss-border: #d6d3cd;
+  --sss-border-subtle: #e6e3dd;
+  --sss-ink: #18181b;
+  --sss-text-secondary: #4b4944;
+  --sss-focus: #1f5134;
+
+  --sss-50: #e6efe9;
+  --sss-100: #d1e3d7;
+  --sss-600: #1f5134;
+  --sss-700: #1f5134;
+  --sss-800: #173d27;
+
+  /* Stitch AI Violet-Indigo Accent */
+  --ai-surface: #f5f3ff;
+  --ai-text: #5b21b6;
+  --ai-border: #c4b5fd;
+
+  /* Warm neutral scale (Stitch Daylight Editorial) */
+  --s-50: #f8f7f4;
+  --s-100: #eceae4;
+  --s-200: #e6e3dd;
+  --s-300: #d6d3cd;
+  --s-400: #78756e;
+  --s-500: #6b6862;
+  --s-600: #4b4944;
+  --s-700: #3f3d39;
+  --s-800: #292724;
+  --s-900: #18181b;
+}
+
+html.dark {
+  color-scheme: dark;
+  --sss-canvas: #131316;
+  --sss-sidebar: #25252a;
+  --sss-surface: #25252a;
+  --sss-surface-muted: #2c2c32;
+  --sss-hover: #36363d;
+  --sss-border: #3f3f46;
+  --sss-border-subtle: #323238;
+  --sss-ink: #f3f0f4;
+  --sss-text-secondary: #c4c1bc;
+  --sss-focus: #407a56;
+
+  --sss-50: #1d422c;
+  --sss-100: #245236;
+  --sss-600: #407a56;
+  --sss-700: #266340;
+  --sss-800: #2f784e;
+
+  /* Stitch AI Violet-Indigo Accent (Dark) */
+  --ai-surface: #29194a;
+  --ai-text: #ddd6fe;
+  --ai-border: #7c3aed;
+
+  /* Warm charcoal scale (Stitch Dark Editorial) */
+  --s-50: #2c2c32;
+  --s-100: #131316;
+  --s-200: #323238;
+  --s-300: #3f3f46;
+  --s-400: #78767a;
+  --s-500: #9b999e;
+  --s-600: #c4c1bc;
+  --s-700: #d4d1cc;
+  --s-800: #e4e1e6;
+  --s-900: #f3f0f4;
+}
+
+/* Surface mapping for bg-white & translucent toolbar in Dark Editorial */
+html.dark .bg-white,
+html.dark .bg-white\/95 {
+  background-color: var(--sss-surface) !important;
+}
+
+html.dark .bg-stone-50\/95 {
+  background-color: rgba(44, 44, 50, 0.96) !important;
+}
+
+/* Semantic high-contrast dark surfaces (exact Stitch Dark Editorial values) */
+html.dark .bg-red-50 { background-color: #3b1214 !important; }
+html.dark .text-red-700,
+html.dark .text-red-800,
+html.dark .text-red-900 { color: #fca5a5 !important; }
+html.dark .border-red-200,
+html.dark .border-red-300 { border-color: #991b1b !important; }
+
+html.dark .bg-amber-50 { background-color: #38210c !important; }
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 { color: #fdba74 !important; }
+html.dark .border-amber-200,
+html.dark .border-amber-300,
+html.dark .border-amber-400 { border-color: #9a4a06 !important; }
+
+html.dark .bg-blue-50 { background-color: #172544 !important; }
+html.dark .text-blue-700,
+html.dark .text-blue-800 { color: #93c5fd !important; }
+html.dark .border-blue-200,
+html.dark .border-blue-300 { border-color: #1d4ed8 !important; }
+
+html.dark .bg-emerald-50 { background-color: #0c2e24 !important; }
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 { color: #6ee7b7 !important; }
+html.dark .border-emerald-200,
+html.dark .border-emerald-300,
+html.dark .border-emerald-600 { border-color: #047857 !important; }
+
+html.dark .bg-sss-50 .text-sss-800,
+html.dark .text-sss-800 {
+  color: #b2e4bf !important;
+}
+
+/* Primary action buttons stay crisp white text on #266340 */
+html.dark .bg-sss-700,
+html.dark .bg-sss-700:hover {
+  color: #ffffff !important;
+}
+
+/* Keep form inputs legible in Dark Editorial */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #1c1c21;
+  color: #f3f0f4;
+  border-color: #3f3f46;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #9b999e;
+}
+
+html.dark .ProseMirror blockquote {
+  border-left-color: #407a56;
+  color: #c4c1bc;
+}
+
+html.dark .ProseMirror th {
+  background-color: #2c2c32;
+  color: #f3f0f4;
+}
+
+html.dark .ProseMirror th,
+html.dark .ProseMirror td {
+  border-color: #3f3f46;
+}
+
+/* Always lock 155x227 mm magazine preview sheet to pure white paper & black ink */
+.sss-page-sheet,
+html.dark .sss-page-sheet {
+  --s-50: #f8f7f4;
+  --s-100: #eceae4;
+  --s-200: #e6e3dd;
+  --s-300: #d6d3cd;
+  --s-400: #78756e;
+  --s-500: #6b6862;
+  --s-600: #4b4944;
+  --s-700: #3f3d39;
+  --s-800: #292724;
+  --s-900: #18181b;
+  background: #ffffff !important;
+  color: #111827 !important;
+}
+
+html.dark .sss-page-sheet .bg-white {
+  background-color: #ffffff !important;
+}
+
+html.dark .sss-page-sheet .text-stone-900,
+html.dark .sss-page-sheet .text-stone-800 {
+  color: #111827 !important;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #244831;
+  outline: 2px solid var(--sss-focus);
   outline-offset: 2px;
 }
 
-/* TipTap editor štýly */
+body {
+  font-family: 'Source Sans 3', system-ui, -apple-system, sans-serif;
+  background-color: var(--sss-canvas);
+  color: var(--sss-ink);
+}
+
+.sss-sidebar {
+  background-color: var(--sss-sidebar);
+}
+
+.sss-ai-btn {
+  background-color: var(--ai-surface);
+  color: var(--ai-text);
+  border: 1px solid var(--ai-border);
+}
+
+.sss-ai-btn:hover {
+  filter: brightness(0.96);
+}
+
+.sss-ai-icon {
+  color: var(--ai-text);
+}
+
+.sss-brand-badge {
+  background-color: #18181b;
+  color: #ffffff;
+}
+
+html.dark .sss-brand-badge {
+  background-color: #2c2c32;
+  color: #f3f0f4;
+  border: 1px solid #3f3f46;
+}
+
+/* TipTap editor štýly (Stitch editorial prose) */
 .ProseMirror {
   outline: none;
   min-height: 360px;
-  font-size: 15px;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 16px;
   line-height: 1.65;
+  color: var(--sss-ink);
 }
 
 .ProseMirror p {

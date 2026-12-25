@@ -5,6 +5,7 @@ server/dist/
 client/dist/
 shared/dist/
 /data/
+server/data/
 php-backend/data/issues/
 php-backend/data/*.json
 php-backend/data/.auth-secret

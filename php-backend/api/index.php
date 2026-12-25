@@ -74,6 +74,7 @@ try {
             'initialized' => auth_is_initialized(),
             'authenticated' => $u !== null,
             'user' => $u ?: null,
+            'demoAutoLogin' => auth_demo_allowed(),
         ]);
     }
 

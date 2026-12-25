@@ -379,13 +379,13 @@ export function PreflightPanel({
   // --- KLASICKÝ ZOZNAM S RÝCHLYM FILTROM ---
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="space-y-2 border-b border-stone-200 p-3">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+      <div className="space-y-2 border-b border-stone-300 p-3">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold tabular-nums">
           <button
             type="button"
             onClick={() => toggleFilter('error')}
-            className={`rounded bg-red-100 px-2 py-0.5 text-red-800 transition hover:bg-red-200 ${
-              activeFilter === 'error' ? 'ring-2 ring-red-600 ring-offset-1' : ''
+            className={`rounded bg-red-600 px-2 py-0.5 text-white transition hover:opacity-90 ${
+              activeFilter === 'error' ? 'ring-2 ring-red-700 ring-offset-1' : ''
             }`}
             title="Zobraziť iba chyby"
           >
@@ -394,7 +394,7 @@ export function PreflightPanel({
           <button
             type="button"
             onClick={() => toggleFilter('warning')}
-            className={`rounded bg-amber-100 px-2 py-0.5 text-amber-800 transition hover:bg-amber-200 ${
+            className={`rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-800 transition hover:bg-amber-100 ${
               activeFilter === 'warning' ? 'ring-2 ring-amber-600 ring-offset-1' : ''
             }`}
             title="Zobraziť iba varovania"
@@ -404,8 +404,8 @@ export function PreflightPanel({
           <button
             type="button"
             onClick={() => toggleFilter('info')}
-            className={`rounded bg-sky-100 px-2 py-0.5 text-sky-800 transition hover:bg-sky-200 ${
-              activeFilter === 'info' ? 'ring-2 ring-sky-600 ring-offset-1' : ''
+            className={`rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-blue-800 transition hover:bg-blue-100 ${
+              activeFilter === 'info' ? 'ring-2 ring-blue-600 ring-offset-1' : ''
             }`}
             title="Zobraziť iba tipy"
           >
@@ -472,10 +472,10 @@ export function PreflightPanel({
                   : Info;
             const colorCls =
               item.severity === 'error'
-                ? 'border-red-200 bg-red-50 text-red-900'
+                ? 'border-red-300 bg-red-50 text-red-900'
                 : item.severity === 'warning'
-                  ? 'border-amber-200 bg-amber-50 text-amber-900'
-                  : 'border-sky-200 bg-sky-50 text-sky-900';
+                  ? 'border-amber-300 bg-amber-50 text-amber-800'
+                  : 'border-blue-300 bg-blue-50 text-blue-700';
 
             return (
               <div
@@ -512,7 +512,7 @@ export function PreflightPanel({
                             e.stopPropagation();
                             void onQuickFix(item);
                           }}
-                          className="inline-flex items-center gap-1 rounded bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-stone-800 shadow-sm hover:bg-white"
+                          className="inline-flex items-center gap-1 rounded border border-sss-600/40 bg-sss-50 px-2 py-0.5 text-[11px] font-semibold text-sss-800 hover:bg-sss-100"
                         >
                           <Wand2 className="h-3 w-3" />
                           Opraviť automaticky
@@ -525,7 +525,7 @@ export function PreflightPanel({
                             e.stopPropagation();
                             onIgnore(item.id);
                           }}
-                          className="inline-flex items-center gap-1 rounded bg-white/60 px-2 py-0.5 text-[10px] font-semibold text-stone-600 hover:bg-white hover:text-stone-900"
+                          className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-stone-700 hover:bg-stone-100"
                           title="Ignorovať túto námietku"
                         >
                           <EyeOff className="h-3 w-3" />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import type { PublicUser } from '@spravodaj/shared';
 import { api } from '../api.js';
+import { ThemeToggleButton } from './ThemeToggleButton.js';
 
 interface Props {
   initialized: boolean;
@@ -62,7 +63,10 @@ export function LoginScreen({ initialized, onAuthenticated }: Props) {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-100 p-4">
+    <main className="relative flex min-h-screen items-center justify-center bg-stone-100 p-4">
+      <div className="absolute right-4 top-4">
+        <ThemeToggleButton />
+      </div>
       <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-7 shadow-xl">
         <div className="mb-5 text-center">
           <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-sss-700 text-white">

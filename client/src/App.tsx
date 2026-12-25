@@ -31,6 +31,7 @@ import { loadSettings, type AppSettings } from './settings.js';
 import { ArticleSidebar } from './components/ArticleSidebar.js';
 import { LoginScreen } from './components/LoginScreen.js';
 import { SplitScrollView } from './components/SplitScrollView.js';
+import { ThemeToggleButton } from './components/ThemeToggleButton.js';
 
 const ArticleEditor = lazy(() =>
   import('./components/ArticleEditor.js').then((m) => ({ default: m.ArticleEditor })),
@@ -156,6 +157,16 @@ export function App() {
         setCurrentUser(status.user);
         setAuthReady(true);
         await loadIssuesData();
+      } else if (status.demoAutoLogin) {
+        try {
+          const demo = await api.authDemoLogin();
+          setCurrentUser(demo.user);
+          setAuthReady(true);
+          await loadIssuesData();
+        } catch {
+          setCurrentUser(null);
+          setAuthReady(true);
+        }
       } else {
         setCurrentUser(null);
         setAuthReady(true);
@@ -708,7 +719,7 @@ export function App() {
       <header className="no-print flex h-13 shrink-0 items-center justify-between border-b border-stone-200 bg-white px-4 py-2 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="rounded bg-stone-900 px-2 py-0.5 font-mono text-xs font-bold tracking-wider text-white">
+            <span className="sss-brand-badge rounded px-2 py-0.5 font-mono text-xs font-bold tracking-wider">
               SPRAVODAJ SSS
             </span>
           </div>
@@ -769,7 +780,7 @@ export function App() {
               <button
                 onClick={() => void handleDeleteIssue()}
                 disabled={Boolean(activeIssue.locked)}
-                className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-2 py-1 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                 title={
                   activeIssue.locked
                     ? 'Uzamknutý spravodaj nemožno zmazať — najprv ho odomknite'
@@ -836,6 +847,7 @@ export function App() {
             <Users className="h-3 w-3" />
             {Math.max(1, participants.length)}
           </span>
+          <ThemeToggleButton />
           <button
             onClick={handleLogout}
             className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
@@ -968,14 +980,14 @@ export function App() {
 
           {/* Pravý panel: Preflight & AI (skrytý v split režime kvôli šírke) */}
           {tab === 'editor' && (
-            <aside className="flex w-72 shrink-0 flex-col border-l border-stone-200 bg-white">
-              <div className="flex border-b border-stone-200">
+            <aside className="sss-sidebar flex w-72 shrink-0 flex-col border-l border-stone-300">
+              <div className="flex border-b border-stone-300">
                 <button
                   onClick={() => setRightPanel('preflight')}
-                  className={`flex flex-1 items-center justify-center gap-1 py-2 text-xs font-bold ${
+                  className={`flex flex-1 items-center justify-center gap-1 py-2 text-xs font-bold transition ${
                     rightPanel === 'preflight'
-                      ? 'border-b-2 border-sss-700 text-sss-800'
-                      : 'text-stone-500 hover:bg-stone-50'
+                      ? 'border-b-2 border-sss-700 bg-white text-sss-800'
+                      : 'text-stone-600 hover:bg-stone-100'
                   }`}
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
@@ -983,13 +995,13 @@ export function App() {
                 </button>
                 <button
                   onClick={() => setRightPanel('ai')}
-                  className={`flex flex-1 items-center justify-center gap-1 py-2 text-xs font-bold ${
+                  className={`flex flex-1 items-center justify-center gap-1 py-2 text-xs font-bold transition ${
                     rightPanel === 'ai'
-                      ? 'border-b-2 border-sss-700 text-sss-800'
-                      : 'text-stone-500 hover:bg-stone-50'
+                      ? 'border-b-2 border-sss-700 bg-white text-sss-800'
+                      : 'text-stone-600 hover:bg-stone-100'
                   }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="sss-ai-icon h-3.5 w-3.5" />
                   AI Redaktor
                 </button>
               </div>

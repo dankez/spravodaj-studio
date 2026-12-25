@@ -4,6 +4,8 @@ Webová redakčná a sadzačská aplikácia pre časopis **Spravodaj Slovenskej 
 
 Beží **lokálne / na VPS (Node.js)** aj priamo na **štandardnom WebSupport hostingu (PHP 8 backend)**.
 
+**Živá testovacia inštancia:** https://studio.sss.sk/ *(dočasne otvorená v Demo móde bez prihlásenia)*
+
 ## Štandard sadzby (overený z PDF 2023–2026)
 
 - **Formát strany:** `155 × 227 mm` (+ `3 mm` spadávka pre tlač = `161 × 233 mm`)
@@ -27,7 +29,8 @@ Beží **lokálne / na VPS (Node.js)** aj priamo na **štandardnom WebSupport ho
 - **Kontrola chýb (Preflight):** filter závažností, kliknutie na chybu s presunom a **3× zvýrazneným bliknutím**, krokový **Sprievodca (Wizard)**.
 - **SK/CZ/HU pravopis a typografia:** podčiarkovanie v štýle Wordu (Node.js verzia s `nspell` SK prioritou + CZ fallbackom + vlastný slovník SSS).
 - **AI asistent editora:** Google Gemini, OpenAI GPT, OpenRouter — celočlánkový asistent aj **inline úprava označeného textu** (tabuľka, preštylizovanie, optimalizácia).
-- **Bezpečnosť a správa prístupu:** whitelist e-mail + heslo (rola `admin` / `editor`), uzamknutie čísla pre tlač (`423 Locked`), zmazanie čísla, CSP + bezpečnostné HTTP hlavičky, sanitizácia HTML cez `DOMPurify`.
+- **Svetlá a tmavá téma (Google Stitch):** default *Daylight Editorial* (`#ECEAE4` pozadie, `#F8F7F4` panely, `#FFFFFF` karty, `#1F5134` lesná zelená) + *Dark Editorial* cez prepínač **slnko / mesiac** v hornej lište (`155 × 227 mm` tlačový náhľad ostáva vždy biely papier).
+- **Bezpečnosť a správa prístupu:** whitelist e-mail + heslo (rola `admin` / `editor`), voliteľný okamžitý **Demo auto-login** na testovanie (`ALLOW_DEMO_LOGIN=true`), uzamknutie čísla pre tlač (`423 Locked`), zmazanie čísla, CSP + bezpečnostné HTTP hlavičky, sanitizácia HTML cez `DOMPurify`.
 
 ## Importy a exporty
 
@@ -78,7 +81,7 @@ Obsah vygenerovaného priečinka `dist-php/` nahrajte do cieľového priečinka 
 - Pri prvom otvorení vytvorte správcovský účet (e-mail + heslo).
 - Voliteľne v `.env`:
   ```env
-  ALLOW_DEMO_LOGIN=true   # len na testovanie; v produkcii vynechať alebo false
+  ALLOW_DEMO_LOGIN=true   # len na testovanie (okamžitý vstup bez loginu); v produkcii vynechať alebo false
   GEMINI_API_KEY=...
   OPENAI_API_KEY=...
   OPENROUTER_API_KEY=...

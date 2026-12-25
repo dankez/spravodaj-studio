@@ -21,6 +21,7 @@ import {
 import { ArticleEditor } from './ArticleEditor.js';
 import { ArticleExportMenu } from './ArticleExportMenu.js';
 import { SplitScrollView } from './SplitScrollView.js';
+import { ThemeToggleButton } from './ThemeToggleButton.js';
 import { LiveSpreadPreview } from './LiveSpreadPreview.js';
 import { PreflightPanel } from './PreflightPanel.js';
 import { AiAssistantPanel } from './AiAssistantPanel.js';
@@ -209,6 +210,7 @@ export function SimpleArticleMode({
             </>
           )}
 
+          <ThemeToggleButton />
           <button
             type="button"
             onClick={onLogout}

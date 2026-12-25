@@ -177,6 +177,13 @@ export function createApp(storage: StorageService, auth?: AuthService) {
   const api = express.Router();
   api.use(authMiddleware);
 
+  const isDemoLoginAllowed = () => {
+    const isProd = process.env.NODE_ENV === 'production';
+    return isProd
+      ? process.env.ALLOW_DEMO_LOGIN === 'true'
+      : process.env.ALLOW_DEMO_LOGIN !== 'false';
+  };
+
   // --- AUTH ---
   api.get('/auth/status', (req, res) => {
     if (!auth) {
@@ -188,6 +195,7 @@ export function createApp(storage: StorageService, auth?: AuthService) {
       initialized: auth.isInitialized(),
       authenticated: Boolean(user),
       user: user || undefined,
+      demoAutoLogin: isDemoLoginAllowed(),
     });
   });
 
@@ -250,11 +258,7 @@ export function createApp(storage: StorageService, auth?: AuthService) {
       res.status(501).json({ error: 'Auth nie je aktívne.' });
       return;
     }
-    const isProd = process.env.NODE_ENV === 'production';
-    const demoAllowed = isProd
-      ? process.env.ALLOW_DEMO_LOGIN === 'true'
-      : process.env.ALLOW_DEMO_LOGIN !== 'false';
-    if (!demoAllowed) {
+    if (!isDemoLoginAllowed()) {
       res.status(403).json({ error: 'Demo prihlásenie je vypnuté.' });
       return;
     }

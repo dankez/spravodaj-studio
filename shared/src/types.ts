@@ -190,4 +190,5 @@ export interface AuthStatus {
   initialized: boolean;
   authenticated: boolean;
   user?: PublicUser;
+  demoAutoLogin?: boolean;
 }

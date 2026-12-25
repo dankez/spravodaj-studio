@@ -56,16 +56,16 @@ export function ArticleSidebar({
   };
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-stone-200 bg-white">
-      <div className="border-b border-stone-200 p-3">
+    <aside className="sss-sidebar flex h-full w-72 shrink-0 flex-col border-r border-stone-300">
+      <div className="border-b border-stone-300 p-3">
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600">
             Články čísla ({articles.length})
           </h2>
           <button
             onClick={onCreate}
             disabled={locked}
-            className="inline-flex items-center gap-1 rounded bg-stone-900 px-2 py-1 text-xs font-medium text-white hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded bg-sss-700 px-2 py-1 text-xs font-semibold text-white hover:bg-sss-800 disabled:cursor-not-allowed disabled:opacity-40"
             title="Nový prázdny článok"
           >
             <FilePlus2 className="h-3.5 w-3.5" />
@@ -93,7 +93,7 @@ export function ArticleSidebar({
               ? 'cursor-not-allowed border-stone-200 bg-stone-100 opacity-60'
               : dragging
                 ? 'cursor-pointer border-sss-600 bg-sss-50'
-                : 'cursor-pointer border-stone-300 bg-stone-50 hover:border-stone-400'
+                : 'cursor-pointer border-stone-300 bg-white hover:border-sss-600'
           }`}
         >
           <input
@@ -131,12 +131,16 @@ export function ArticleSidebar({
                   onClick={() => onSelect(art.id)}
                   className={`group cursor-pointer rounded-lg border p-2.5 transition ${
                     isSelected
-                      ? 'border-sss-600 bg-sss-50 shadow-sm'
-                      : 'border-stone-200 bg-white hover:border-stone-300'
+                      ? 'border-sss-600/50 border-l-[3px] border-l-sss-700 bg-sss-50 shadow-sm'
+                      : 'border-stone-300 bg-white hover:bg-stone-100'
                   }`}
                 >
                   <div className="mb-1 flex items-center justify-between gap-1">
-                    <span className="truncate text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                    <span
+                      className={`truncate text-[10px] font-bold uppercase tracking-wider ${
+                        isSelected ? 'text-sss-800' : 'text-stone-600'
+                      }`}
+                    >
                       {art.rubric || 'BEZ RUBRIKY'}
                     </span>
                     <span
