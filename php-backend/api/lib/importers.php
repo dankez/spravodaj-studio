@@ -107,16 +107,29 @@ function is_layout_table_inner(string $inner): bool {
         return false;
     }
     $cells = $m[1];
-    $hasHeading = false;
+    $rowCount = preg_match_all('/<tr\b/i', $inner) ?: 0;
+    $hasHeadingOrImg = false;
     foreach ($cells as $c) {
-        if (preg_match('/<(?:h1|h2|h3|img)\b/i', $c)) {
-            $hasHeading = true;
+        if (preg_match('/<(?:h1|h2|h3|img|figure)\b/i', $c)) {
+            $hasHeadingOrImg = true;
             break;
         }
     }
-    if ($hasHeading) return true;
-    // Skutočné dátové tabuľky s <thead> alebo <th> vždy zachovať
-    if (preg_match('/<(?:thead|th)\b/i', $inner)) return false;
+    if ($hasHeadingOrImg) return true;
+
+    // Jednoriadkové tabuľky s dlhým textom sú takmer vždy Word layout tabuľky (aj keď majú <th>)
+    if ($rowCount === 1) {
+        foreach ($cells as $c) {
+            $textLen = mb_strlen(trim(preg_replace('/\s+/u', ' ', strip_tags($c)) ?? ''), 'UTF-8');
+            $pCount = preg_match_all('/<p\b/i', $c) ?: 0;
+            if ($textLen > 120 || $pCount >= 2) {
+                return true;
+            }
+        }
+    }
+
+    // Skutočné dátové tabuľky s <thead> alebo <th> (a ≥ 2 riadkami) vždy zachovať
+    if ($rowCount >= 2 && preg_match('/<(?:thead|th)\b/i', $inner)) return false;
 
     foreach ($cells as $c) {
         $textLen = mb_strlen(trim(preg_replace('/\s+/u', ' ', strip_tags($c)) ?? ''), 'UTF-8');
@@ -124,6 +137,21 @@ function is_layout_table_inner(string $inner): bool {
         if ($textLen > 260 || (count($cells) <= 2 && $pCount >= 2)) {
             return true;
         }
+    }
+    return false;
+}
+
+function is_running_header_or_footer(string $plain): bool {
+    if ($plain === '') return true;
+    // Opakujúce sa hlavičky / päty Spravodaja SSS
+    if (preg_match('/^spravodaj\s*\/\s*slovensk[aá]\s+speleologick[aá]\s+spolo[cč]nos[tť]/iu', $plain)) {
+        return true;
+    }
+    if (preg_match('/^(?:spravodaj\s+sss\s+\d+\/\d{4}|issn\s+1335-5023|\d{1,3})$/iu', $plain)) {
+        return true;
+    }
+    if (preg_match('/^speleofotografia\s+20\d{2}$/iu', $plain)) {
+        return true;
     }
     return false;
 }
@@ -143,17 +171,26 @@ function clean_article_html(string $html, array $images = []): array {
             return '<table>' . $inner . '</table>';
         }
         preg_match_all('/<(?:td|th)\b[^>]*>([\s\S]*?)<\/(?:td|th)>/i', $inner, $cm);
-        return "\n" . implode("\n", $cm[1]) . "\n";
+        $blocks = [];
+        foreach ($cm[1] as $cell) {
+            $trimCell = trim($cell);
+            if ($trimCell === '') continue;
+            // Ak bunka neobsahuje blokové tagy (<p>, <h2>, <figure>), obal ju do <p> (nikdy nenechať <th>!)
+            if (!preg_match('/<(?:p|h[1-6]|ul|ol|blockquote|figure)\b/i', $trimCell)) {
+                $blocks[] = '<p>' . $trimCell . '</p>';
+            } else {
+                $blocks[] = $trimCell;
+            }
+        }
+        return "\n" . implode("\n", $blocks) . "\n";
     }, $out) ?? $out;
 
-    // Odstrániť prázdne <p></p> (okrem tých s <img> / <figure>)
+    // Odstrániť prázdne <p></p> a falošné opakujúce sa hlavičky/päty (zachovať <img> / <figure>)
     $out = preg_replace_callback('/<p\b[^>]*>([\s\S]*?)<\/p>/i', function ($m) {
         $inner = $m[1];
         if (preg_match('/<(?:img|figure)\b/i', $inner)) return $m[0];
         $plain = trim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        if ($plain === '') return '';
-        // Odstrániť falošné opakujúce sa hlavičky/päty
-        if (preg_match('/^(?:spravodaj\s+sss\s+\d+\/\d{4}|issn\s+1335-5023|\d{1,3})$/iu', $plain)) {
+        if (is_running_header_or_footer($plain)) {
             return '';
         }
         return '<p>' . trim($inner) . '</p>';
@@ -363,58 +400,125 @@ function import_docx_bytes(string $issueId, string $articleId, string $bytes, st
             return $out;
         };
 
+        $renderParagraph = function (DOMNode $p) use ($xp, $renderRuns, &$titleFound, &$title, &$images): ?string {
+            $styleNode = $xp->query('w:pPr/w:pStyle', $p)->item(0);
+            $style = $styleNode ? strtolower($styleNode->getAttribute('w:val')) : '';
+            $content = trim($renderRuns($p));
+            if ($content === '') return null;
+            $plain = trim(html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if (!str_contains($content, '<figure') && is_running_header_or_footer($plain)) {
+                return null;
+            }
+            if (str_contains($style, 'heading1') || str_contains($style, 'title')) {
+                if (!$titleFound) {
+                    $title = $plain;
+                    $titleFound = true;
+                    return null;
+                }
+                return "<h2>{$content}</h2>";
+            }
+            if (str_contains($style, 'heading2')) {
+                return "<h2>{$content}</h2>";
+            }
+            if (str_contains($style, 'heading3')) {
+                return "<h3>{$content}</h3>";
+            }
+            if (str_contains($style, 'caption') && count($images) > 0) {
+                $lastIdx = count($images) - 1;
+                if ($images[$lastIdx]['caption'] === '') {
+                    $images[$lastIdx]['caption'] = $plain;
+                }
+                return null;
+            }
+            return "<p>{$content}</p>";
+        };
+
         $body = $xp->query('//w:body')->item(0);
         if ($body) {
             foreach ($body->childNodes as $node) {
                 if ($node->localName === 'p') {
-                    $styleNode = $xp->query('w:pPr/w:pStyle', $node)->item(0);
-                    $style = $styleNode ? strtolower($styleNode->getAttribute('w:val')) : '';
-                    $content = trim($renderRuns($node));
-                    if ($content === '') continue;
-                    if (str_contains($style, 'heading1') || str_contains($style, 'title')) {
-                        if (!$titleFound) {
-                            $title = strip_tags(html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                            $titleFound = true;
-                        } else {
-                            $htmlParts[] = "<h2>{$content}</h2>";
-                        }
-                    } elseif (str_contains($style, 'heading2')) {
-                        $htmlParts[] = "<h2>{$content}</h2>";
-                    } elseif (str_contains($style, 'heading3')) {
-                        $htmlParts[] = "<h3>{$content}</h3>";
-                    } elseif (str_contains($style, 'caption') && count($images) > 0) {
-                        $lastIdx = count($images) - 1;
-                        if ($images[$lastIdx]['caption'] === '') {
-                            $images[$lastIdx]['caption'] = trim(strip_tags(html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-                        }
-                    } else {
-                        $htmlParts[] = "<p>{$content}</p>";
-                    }
+                    $rendered = $renderParagraph($node);
+                    if ($rendered !== null) $htmlParts[] = $rendered;
                 } elseif ($node->localName === 'tbl') {
-                    $t = '<table>';
                     $rows = $xp->query('w:tr', $node);
-                    $rIdx = 0;
-                    if ($rows) {
-                        foreach ($rows as $tr) {
-                            $t .= '<tr>';
-                            $tag = $rIdx === 0 ? 'th' : 'td';
-                            $cells = $xp->query('w:tc', $tr);
-                            if ($cells) {
-                                foreach ($cells as $tc) {
-                                    $cParts = [];
-                                    foreach ($xp->query('w:p', $tc) as $cp) {
-                                        $cr = trim($renderRuns($cp));
-                                        if ($cr !== '') $cParts[] = $cr;
+                    if (!$rows || $rows->length === 0) continue;
+
+                    $parsedRows = [];
+                    $maxCols = 0;
+                    $isLayout = false;
+                    $row0HasTblHeader = false;
+
+                    foreach ($rows as $rIdx => $tr) {
+                        if ($rIdx === 0 && $xp->query('w:trPr/w:tblHeader', $tr)->length > 0) {
+                            $row0HasTblHeader = true;
+                        }
+                        $cells = $xp->query('w:tc', $tr);
+                        $rowCells = [];
+                        if ($cells) {
+                            if ($cells->length > $maxCols) $maxCols = $cells->length;
+                            foreach ($cells as $tc) {
+                                $blocks = [];
+                                $cellPlainLen = 0;
+                                foreach ($xp->query('w:p', $tc) as $cp) {
+                                    $r = $renderParagraph($cp);
+                                    if ($r !== null) {
+                                        $blocks[] = $r;
+                                        $cellPlainLen += mb_strlen(trim(html_entity_decode(strip_tags($r), ENT_QUOTES | ENT_HTML5, 'UTF-8')), 'UTF-8');
+                                        if (preg_match('/<(?:h1|h2|h3|figure)\b/i', $r)) {
+                                            $isLayout = true;
+                                        }
                                     }
-                                    $t .= "<{$tag}>" . implode(' ', $cParts) . "</{$tag}>";
+                                }
+                                if ($rows->length === 1 && ($cellPlainLen > 120 || count($blocks) >= 2)) {
+                                    $isLayout = true;
+                                }
+                                if ($cellPlainLen > 260) {
+                                    $isLayout = true;
+                                }
+                                $rowCells[] = ['blocks' => $blocks, 'len' => $cellPlainLen];
+                            }
+                        }
+                        $parsedRows[] = $rowCells;
+                    }
+
+                    if ($maxCols <= 2) {
+                        foreach ($parsedRows as $pr) {
+                            foreach ($pr as $cell) {
+                                if (count($cell['blocks']) >= 2) $isLayout = true;
+                            }
+                        }
+                    }
+
+                    if ($isLayout) {
+                        foreach ($parsedRows as $pr) {
+                            foreach ($pr as $cell) {
+                                foreach ($cell['blocks'] as $blk) {
+                                    $htmlParts[] = $blk;
                                 }
                             }
-                            $t .= '</tr>';
-                            $rIdx++;
                         }
+                    } else {
+                        $row0Short = count($parsedRows) >= 2 && count(array_filter($parsedRows[0], fn($c) => $c['len'] > 80)) === 0;
+                        $useHeader = $row0HasTblHeader || $row0Short;
+                        $t = '<table>';
+                        if ($useHeader) $t .= '<thead>';
+                        foreach ($parsedRows as $rIdx => $pr) {
+                            if ($useHeader && $rIdx === 1) $t .= '</thead><tbody>';
+                            $t .= '<tr>';
+                            $tag = ($useHeader && $rIdx === 0) ? 'th' : 'td';
+                            foreach ($pr as $cell) {
+                                $cellText = implode(' ', array_map(
+                                    fn($blk) => preg_replace('/^<p>([\s\S]*)<\/p>$/i', '$1', $blk) ?? $blk,
+                                    $cell['blocks']
+                                ));
+                                $t .= "<{$tag}>{$cellText}</{$tag}>";
+                            }
+                            $t .= '</tr>';
+                        }
+                        if ($useHeader) $t .= count($parsedRows) > 1 ? '</tbody>' : '</thead>';
+                        $t .= '</table>';
+                        $htmlParts[] = $t;
                     }
-                    $t .= '</table>';
-                    $htmlParts[] = $t;
                 }
             }
         }

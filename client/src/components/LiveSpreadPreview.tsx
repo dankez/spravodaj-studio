@@ -30,16 +30,35 @@ function unwrapLayoutTablesForPreview(html: string): string {
     const plainCells = Array.from(inner.matchAll(/<(?:td|th)\b[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)).map(
       (m) => m[1],
     );
-    const hasHeading = plainCells.some((cell) => /<(?:h1|h2|h3)\b/i.test(cell));
-    // Skutočné dátové tabuľky (s <thead> alebo <th> bez nadpisov h1–h3) vždy zachovať
-    if (!hasHeading && /<(?:thead|th)\b/i.test(inner)) return full;
+    const rowCount = (inner.match(/<tr\b/gi) || []).length;
+    const hasHeading = plainCells.some((cell) => /<(?:h1|h2|h3|figure|img)\b/i.test(cell));
+    // Jednoriadkové tabuľky s dlhým textom sú Word layout tabuľky (aj keď majú <th>)
+    const isSingleRowLong =
+      rowCount === 1 &&
+      plainCells.some((cell) => {
+        const textLen = cell.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
+        const pCount = (cell.match(/<p\b/gi) || []).length;
+        return textLen > 120 || pCount >= 2;
+      });
+    // Skutočné dátové tabuľky (s <thead> alebo <th> a ≥ 2 riadkami) vždy zachovať
+    if (!hasHeading && !isSingleRowLong && rowCount >= 2 && /<(?:thead|th)\b/i.test(inner)) {
+      return full;
+    }
     const isLayout = plainCells.some((cell) => {
       const textLen = cell.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
       const pCount = (cell.match(/<p\b/gi) || []).length;
       return textLen > 260 || (plainCells.length <= 2 && pCount >= 2);
     });
-    if (!hasHeading && !isLayout) return full;
-    return plainCells.join('\n');
+    if (!hasHeading && !isSingleRowLong && !isLayout) return full;
+    return plainCells
+      .map((cell) => {
+        const trimmed = cell.trim();
+        if (!trimmed) return '';
+        return /<(?:p|h[1-6]|ul|ol|blockquote|figure)\b/i.test(trimmed)
+          ? trimmed
+          : `<p>${trimmed}</p>`;
+      })
+      .join('\n');
   });
 }
 
@@ -119,7 +138,7 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
           </button>
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded bg-stone-900 px-3 py-1 text-xs font-semibold text-white hover:bg-stone-700"
+            className="inline-flex items-center gap-1.5 rounded bg-sss-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sss-800"
           >
             <Printer className="h-3.5 w-3.5" />
             Tlačiť / Uložiť PDF
