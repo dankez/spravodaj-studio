@@ -289,6 +289,9 @@ try {
             if ($a['id'] === $m[2]) {
                 $cleaned = clean_article_html((string)$a['bodyHtml'], $a['images'] ?? []);
                 $issue['articles'][$i]['bodyHtml'] = $cleaned['bodyHtml'];
+                if (trim((string)($a['lead'] ?? '')) === '' && ($cleaned['lead'] ?? '') !== '') {
+                    $issue['articles'][$i]['lead'] = $cleaned['lead'];
+                }
                 $issue['articles'][$i]['updatedAt'] = now_iso();
                 save_issue($issue);
                 json_response($issue['articles'][$i]);

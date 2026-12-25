@@ -156,6 +156,50 @@ function is_running_header_or_footer(string $plain): bool {
     return false;
 }
 
+function extract_first_paragraph_as_lead(string $html): array {
+    $blockRe = '/<(h[1-6]|p|table|ul|ol|blockquote|figure)\b[^>]*>[\s\S]*?<\/\1>/i';
+    if (!preg_match_all($blockRe, $html, $matches, PREG_OFFSET_CAPTURE)) {
+        return ['lead' => '', 'bodyHtml' => $html];
+    }
+    $blocks = $matches[0];
+    if (count($blocks) < 2) {
+        return ['lead' => '', 'bodyHtml' => $html];
+    }
+
+    foreach ($blocks as $idx => $cap) {
+        $blockHtml = $cap[0];
+        $tag = strtolower($matches[1][$idx][0]);
+        // Zastaviť pri prvom medzinadpise / tabuľke / zozname — perex je len úvodný odsek článku
+        if ($tag === 'h2' || $tag === 'h3' || $tag === 'table' || $tag === 'ul' || $tag === 'ol') {
+            break;
+        }
+        if ($tag !== 'p') {
+            continue;
+        }
+        // Preskočiť čisté obrázkové odseky (<p><figure>...</figure></p>)
+        $withoutFigures = preg_replace('/<figure\b[^>]*>[\s\S]*?<\/figure>|<img\b[^>]*>/i', '', $blockHtml) ?? $blockHtml;
+        $plain = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($withoutFigures), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+        $len = mb_strlen($plain, 'UTF-8');
+        if ($len < 25 || $len > 700) {
+            continue;
+        }
+        // Musí nasledovať ešte ďalší obsah článku
+        if ($idx >= count($blocks) - 1) {
+            break;
+        }
+        // Zachovať prípadný <figure> vo vnútri odseku, odstrániť len textový úvod
+        $replacement = '';
+        if (preg_match_all('/<figure\b[^>]*>[\s\S]*?<\/figure>/i', $blockHtml, $fm)) {
+            $replacement = implode("\n", $fm[0]);
+        }
+        $nextBody = substr($html, 0, $cap[1]) . $replacement . substr($html, $cap[1] + strlen($blockHtml));
+        $nextBody = trim(preg_replace("/\n{3,}/", "\n\n", $nextBody) ?? $nextBody);
+        return ['lead' => $plain, 'bodyHtml' => $nextBody];
+    }
+
+    return ['lead' => '', 'bodyHtml' => $html];
+}
+
 function clean_article_html(string $html, array $images = []): array {
     // Odstrániť style/class/width/height/border/bgcolor atribúty
     $out = preg_replace('/\s(?:style|class|width|height|border|cellpadding|cellspacing|bgcolor|align|valign|face|color)\s*=\s*"[^"]*"/i', '', $html) ?? $html;
@@ -197,7 +241,7 @@ function clean_article_html(string $html, array $images = []): array {
     }, $out) ?? $out;
 
     $out = trim(preg_replace("/\n{3,}/", "\n\n", $out) ?? $out);
-    return ['bodyHtml' => $out, 'lead' => ''];
+    return extract_first_paragraph_as_lead($out);
 }
 
 function parse_markdown_inline(string $text): string {
@@ -316,6 +360,7 @@ function markdown_to_article(string $raw, string $filename): array {
         'title' => $meta['title'],
         'subtitle' => $meta['subtitle'],
         'authors' => $meta['authors'],
+        'lead' => $meta['lead'] ?? '',
         'rubric' => $meta['rubric'] ?: 'Z DOMOVA',
         'bodyHtml' => implode("\n", $html),
     ];
@@ -532,6 +577,7 @@ function import_docx_bytes(string $issueId, string $articleId, string $bytes, st
         'title' => $title,
         'subtitle' => '',
         'authors' => '',
+        'lead' => $cleaned['lead'],
         'rubric' => 'Z DOMOVA',
         'bodyHtml' => $cleaned['bodyHtml'],
         'images' => $images,
@@ -618,6 +664,7 @@ function import_document_bytes(string $issueId, string $bytes, string $filename,
         'title' => pathinfo($filename, PATHINFO_FILENAME),
         'subtitle' => '',
         'authors' => '',
+        'lead' => '',
         'rubric' => 'Z DOMOVA',
         'bodyHtml' => '',
     ];
@@ -640,6 +687,7 @@ function import_document_bytes(string $issueId, string $bytes, string $filename,
         $body = preg_match('/<body[^>]*>([\s\S]*?)<\/body>/i', $bytes, $bm) ? $bm[1] : $bytes;
         $cleaned = clean_article_html($body);
         $parsed['bodyHtml'] = $cleaned['bodyHtml'];
+        if ($cleaned['lead'] !== '') $parsed['lead'] = $cleaned['lead'];
     } elseif ($ext === 'eml') {
         $parts = preg_split("/\r?\n\r?\n/", $bytes, 2);
         $headersRaw = $parts[0] ?? '';
@@ -668,13 +716,22 @@ function import_document_bytes(string $issueId, string $bytes, string $filename,
         ));
     }
 
+    // Automaticky použiť prvý textový odsek ako perex (lead), ak ešte nie je nastavený
+    if (trim((string)($parsed['lead'] ?? '')) === '') {
+        $extracted = extract_first_paragraph_as_lead((string)$parsed['bodyHtml']);
+        if ($extracted['lead'] !== '') {
+            $parsed['lead'] = $extracted['lead'];
+            $parsed['bodyHtml'] = $extracted['bodyHtml'];
+        }
+    }
+
     $article = [
         'id' => $articleId,
         'rubric' => $parsed['rubric'] ?: 'Z DOMOVA',
         'title' => $parsed['title'] ?: pathinfo($filename, PATHINFO_FILENAME),
         'subtitle' => $parsed['subtitle'] ?? '',
         'authors' => $parsed['authors'] ?? '',
-        'lead' => '',
+        'lead' => $parsed['lead'] ?? '',
         'bodyHtml' => $parsed['bodyHtml'],
         'language' => 'sk',
         'images' => $images,
