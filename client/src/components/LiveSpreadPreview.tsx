@@ -115,7 +115,7 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
   let runningPageNum = singleArticleOnly ? 0 : 1;
 
   return (
-    <div className="flex h-full flex-1 flex-col overflow-hidden bg-stone-200">
+    <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-stone-200">
       <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-stone-300 bg-white px-4 py-2">
         <div className="text-xs text-stone-600">
           <span className="font-bold text-stone-900">1:1 Náhľad Spravodaj SSS</span> · Formát{' '}

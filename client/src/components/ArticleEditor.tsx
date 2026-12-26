@@ -454,7 +454,7 @@ export function ArticleEditor({
   };
 
   return (
-    <div data-split-scroll="left" className="flex-1 overflow-y-auto bg-stone-100 p-5">
+    <div data-split-scroll="left" className="min-w-0 flex-1 overflow-y-auto bg-stone-100 p-5">
       <div className="mx-auto max-w-4xl space-y-4">
         {/* Metadáta článku */}
         <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">

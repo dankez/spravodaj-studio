@@ -105,7 +105,7 @@ export function App() {
     } catch {
       // ignore
     }
-    return typeof window !== 'undefined' ? window.innerWidth >= 1440 : false;
+    return typeof window !== 'undefined' ? window.innerWidth >= 1280 : false;
   });
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -1059,7 +1059,7 @@ export function App() {
           )}
         </div>
       ) : tab === 'editor' || tab === 'split' ? (
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex min-w-0 flex-1 overflow-hidden">
           <ArticleSidebar
             articles={activeIssue.articles}
             selectedId={selectedArticleId}
