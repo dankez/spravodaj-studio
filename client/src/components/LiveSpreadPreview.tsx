@@ -1,12 +1,169 @@
-import { useState } from 'react';
-import { Printer, Scissors } from 'lucide-react';
-import { getFontPreset, type Article, type Issue, type MediaAsset } from '@spravodaj/shared';
+import { useEffect, useRef, useState } from 'react';
+import { MessageSquarePlus, Printer, Scissors } from 'lucide-react';
+import {
+  getFontPreset,
+  type Article,
+  type ArticleComment,
+  type Issue,
+  type MediaAsset,
+} from '@spravodaj/shared';
 import { api } from '../api.js';
 import { sanitizeHtml } from '../sanitize.js';
+import type { CommentDraft } from './CommentsPanel.js';
 
 interface Props {
   issue: Issue;
   singleArticleOnly?: boolean;
+  locked?: boolean;
+  activeCommentId?: string | null;
+  focusCommentRequest?: { id: string; seq: number } | null;
+  onStartComment?: (draft: CommentDraft, articleId?: string) => void;
+  onSelectComment?: (commentId: string, articleId?: string) => void;
+}
+
+function normalizeWithMap(raw: string): { norm: string; toRaw: number[] } {
+  const chars: string[] = [];
+  const toRaw: number[] = [];
+  let inSpace = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (/\s/.test(ch)) {
+      if (!inSpace && chars.length > 0) {
+        chars.push(' ');
+        toRaw.push(i);
+        inSpace = true;
+      }
+    } else {
+      chars.push(ch);
+      toRaw.push(i);
+      inSpace = false;
+    }
+  }
+  if (chars.length > 0 && chars[chars.length - 1] === ' ') {
+    chars.pop();
+    toRaw.pop();
+  }
+  return { norm: chars.join(''), toRaw };
+}
+
+function findTextMatchRange(fullText: string, rawQuote: string): [number, number] | null {
+  const quote = rawQuote.trim();
+  if (!quote) return null;
+
+  const exactIdx = fullText.indexOf(quote);
+  if (exactIdx !== -1) {
+    return [exactIdx, exactIdx + quote.length];
+  }
+
+  const { norm, toRaw } = normalizeWithMap(fullText);
+  const normQuote = quote.replace(/\s+/g, ' ').trim();
+  if (normQuote) {
+    const normIdx = norm.indexOf(normQuote);
+    if (normIdx !== -1) {
+      const startRaw = toRaw[normIdx];
+      const endNormIdx = normIdx + normQuote.length - 1;
+      const endRaw = (toRaw[endNormIdx] ?? startRaw) + 1;
+      if (endRaw > startRaw) return [startRaw, endRaw];
+    }
+
+    const prefix = normQuote.slice(0, Math.min(normQuote.length, 48));
+    if (prefix.length >= 4) {
+      const pIdx = norm.indexOf(prefix);
+      if (pIdx !== -1) {
+        const startRaw = toRaw[pIdx];
+        const endNormIdx = Math.min(norm.length - 1, pIdx + normQuote.length - 1);
+        const endRaw = Math.min(fullText.length, (toRaw[endNormIdx] ?? startRaw) + 1);
+        if (endRaw > startRaw) return [startRaw, endRaw];
+      }
+    }
+  }
+
+  return null;
+}
+
+const BLOCK_TAG_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,figcaption';
+
+/**
+ * Vloží zvýraznenie komentárov (`<mark class="sss-comment-highlight">`) len do
+ * zobrazeného náhľadu — nikdy nemodifikuje `article.bodyHtml` ani tlačený výstup.
+ */
+function injectCommentHighlightsIntoHtml(
+  sanitizedHtml: string,
+  articleId: string,
+  comments: ArticleComment[] | undefined,
+  activeCommentId?: string | null,
+): string {
+  if (!comments?.length || typeof document === 'undefined' || !sanitizedHtml) {
+    return sanitizedHtml;
+  }
+
+  const container = document.createElement('div');
+  container.innerHTML = sanitizedHtml;
+
+  for (const comment of comments) {
+    const quote = (comment.quote || '').trim();
+    if (!quote) continue;
+
+    const nodes: Array<{ node: Text; start: number; end: number }> = [];
+    let fullText = '';
+    let prevBlock: Element | null = null;
+
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    let current = walker.nextNode();
+    while (current) {
+      const textNode = current as Text;
+      const parentEl = textNode.parentElement;
+      if (textNode.nodeValue && textNode.nodeValue.length > 0 && !parentEl?.closest('mark[data-comment-id]')) {
+        const block = parentEl?.closest(BLOCK_TAG_SELECTOR) ?? null;
+        if (prevBlock && block && block !== prevBlock && fullText.length > 0 && !/\s$/.test(fullText)) {
+          fullText += ' ';
+        }
+        prevBlock = block;
+        const start = fullText.length;
+        fullText += textNode.nodeValue;
+        nodes.push({ node: textNode, start, end: fullText.length });
+      }
+      current = walker.nextNode();
+    }
+
+    const range = findTextMatchRange(fullText, quote);
+    if (!range) continue;
+    const [matchStart, matchEnd] = range;
+
+    const isActive = comment.id === activeCommentId;
+    const isResolved = comment.status === 'done' || comment.status === 'rejected';
+    const classes = ['sss-comment-highlight'];
+    if (isResolved) classes.push('sss-comment-highlight-resolved');
+    if (isActive) classes.push('sss-comment-highlight-active');
+    const className = classes.join(' ');
+    const title = `${comment.author}: ${comment.text}`;
+
+    // Spracovať od konca, aby splitText nezneplatnil predchádzajúce pozície
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const entry = nodes[i];
+      if (entry.end <= matchStart || entry.start >= matchEnd) continue;
+      const localStart = Math.max(0, matchStart - entry.start);
+      const localEnd = Math.min(entry.node.nodeValue?.length ?? 0, matchEnd - entry.start);
+      if (localEnd <= localStart) continue;
+
+      let target = entry.node;
+      if (localEnd < (target.nodeValue?.length ?? 0)) {
+        target.splitText(localEnd);
+      }
+      if (localStart > 0) {
+        target = target.splitText(localStart);
+      }
+      const mark = document.createElement('mark');
+      mark.className = className;
+      mark.setAttribute('data-comment-id', comment.id);
+      mark.setAttribute('data-article-id', articleId);
+      mark.setAttribute('title', title);
+      target.parentNode?.insertBefore(mark, target);
+      mark.appendChild(target);
+    }
+  }
+
+  return container.innerHTML;
 }
 
 function escapeHtml(text: string): string {
@@ -108,9 +265,103 @@ function buildArticlePreviewSegments(
   return { segments, trailingAssets };
 }
 
-export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
+export function LiveSpreadPreview({
+  issue,
+  singleArticleOnly = false,
+  locked = false,
+  activeCommentId = null,
+  focusCommentRequest = null,
+  onStartComment,
+  onSelectComment,
+}: Props) {
   const [showBleed, setShowBleed] = useState(false);
+  const [selectionPill, setSelectionPill] = useState<{
+    x: number;
+    y: number;
+    quote: string;
+    articleId: string;
+  } | null>(null);
+  const previewRootRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
   const preset = getFontPreset(issue.fontPresetId);
+
+  useEffect(() => {
+    if (!focusCommentRequest?.id) return;
+    const root = previewRootRef.current;
+    if (!root) return;
+    const selectorId =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(focusCommentRequest.id)
+        : focusCommentRequest.id.replace(/["\\]/g, '\\$&');
+    const target = root.querySelector<HTMLElement>(`[data-comment-id="${selectorId}"]`);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [focusCommentRequest]);
+
+  useEffect(() => {
+    if (!selectionPill) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (pillRef.current?.contains(e.target as Node)) return;
+      setSelectionPill(null);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, [selectionPill]);
+
+  const updateSelectionPill = () => {
+    if (locked || !onStartComment) {
+      setSelectionPill(null);
+      return;
+    }
+    const root = previewRootRef.current;
+    const sel = window.getSelection();
+    if (!root || !sel || sel.isCollapsed || sel.rangeCount === 0) {
+      setSelectionPill(null);
+      return;
+    }
+    const quote = sel.toString().replace(/\s+/g, ' ').trim();
+    if (quote.length < 2) {
+      setSelectionPill(null);
+      return;
+    }
+    const anchorEl =
+      sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement ?? null;
+    if (!anchorEl || !root.contains(anchorEl)) {
+      setSelectionPill(null);
+      return;
+    }
+    const articleSection = anchorEl.closest<HTMLElement>('[data-preview-article-id]');
+    const articleId = articleSection?.getAttribute('data-preview-article-id') || '';
+    if (!articleId) {
+      setSelectionPill(null);
+      return;
+    }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setSelectionPill(null);
+      return;
+    }
+    setSelectionPill({
+      x: Math.min(Math.max(rect.left + rect.width / 2, 72), window.innerWidth - 72),
+      y: Math.max(56, rect.top - 42),
+      quote,
+      articleId,
+    });
+  };
+
+  const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!onSelectComment) return;
+    const selText = window.getSelection()?.toString().trim() ?? '';
+    if (selText.length > 0) return;
+    const mark = (e.target as HTMLElement).closest<HTMLElement>('[data-comment-id]');
+    if (!mark) return;
+    const cid = mark.getAttribute('data-comment-id');
+    const aid = mark.getAttribute('data-article-id') || undefined;
+    if (cid) {
+      onSelectComment(cid, aid);
+    }
+  };
 
   let runningPageNum = singleArticleOnly ? 0 : 1;
 
@@ -146,7 +397,17 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
         </div>
       </div>
 
-      <div data-split-scroll="right" className="print-only-container flex-1 overflow-auto p-6">
+      <div
+        ref={previewRootRef}
+        data-split-scroll="right"
+        className="print-only-container flex-1 overflow-auto p-6"
+        onMouseUp={updateSelectionPill}
+        onKeyUp={updateSelectionPill}
+        onScroll={() => {
+          if (selectionPill) setSelectionPill(null);
+        }}
+        onClick={handlePreviewClick}
+      >
         <div className="mx-auto flex flex-col items-center gap-8">
           {/* Úvodná strana s tirážou a obsahom (skrytá v Simple móde pre 1 článok) */}
           {!singleArticleOnly && (
@@ -242,6 +503,7 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
               return (
                 <section
                   key={`${art.id}-p-${pageNum}`}
+                  data-preview-article-id={art.id}
                   className={`sss-page-sheet flex flex-col justify-between ${showBleed ? 'with-bleed border border-dashed border-red-400' : ''}`}
                   style={{
                     fontFamily: preset.bodyFont,
@@ -276,9 +538,17 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
                           </div>
                         )}
                         {art.lead && (
-                          <p className="mt-1.5 text-[8.5pt] font-semibold leading-snug text-stone-800">
-                            {art.lead}
-                          </p>
+                          <p
+                            className="mt-1.5 text-[8.5pt] font-semibold leading-snug text-stone-800"
+                            dangerouslySetInnerHTML={{
+                              __html: injectCommentHighlightsIntoHtml(
+                                sanitizeHtml(escapeHtml(art.lead)),
+                                art.id,
+                                art.comments,
+                                activeCommentId,
+                              ),
+                            }}
+                          />
                         )}
                       </div>
                     )}
@@ -352,7 +622,14 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
                       <div
                         className="sss-two-col text-[8.4pt] leading-[1.35]"
                         lang={art.language || 'sk'}
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(seg.html) }}
+                        dangerouslySetInnerHTML={{
+                          __html: injectCommentHighlightsIntoHtml(
+                            sanitizeHtml(seg.html),
+                            art.id,
+                            art.comments,
+                            activeCommentId,
+                          ),
+                        }}
                       />
                       {isLastHtml && trailingGrid.length > 0 && (
                         <div className="mt-3 grid grid-cols-2 gap-[4mm]">
@@ -408,6 +685,35 @@ export function LiveSpreadPreview({ issue, singleArticleOnly = false }: Props) {
           })}
         </div>
       </div>
+
+      {selectionPill && onStartComment && !locked && (
+        <div
+          ref={pillRef}
+          className="no-print fixed z-50 -translate-x-1/2"
+          style={{ left: selectionPill.x, top: selectionPill.y }}
+        >
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={() => {
+              onStartComment(
+                { quote: selectionPill.quote, from: 0, to: 0 },
+                selectionPill.articleId,
+              );
+              setSelectionPill(null);
+              window.getSelection()?.removeAllRanges();
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-lg transition hover:scale-105 hover:bg-amber-100"
+            title="Pridať komentár k označenému textu"
+            aria-label="Pridať komentár k označenému textu"
+          >
+            <MessageSquarePlus className="h-3 w-3" />
+            Komentár
+          </button>
+        </div>
+      )}
     </div>
   );
 }

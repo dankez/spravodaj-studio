@@ -339,7 +339,23 @@ export function SimpleArticleMode({
                   }}
                 />
               }
-              right={<LiveSpreadPreview issue={singleIssuePreview} singleArticleOnly />}
+              right={
+                <LiveSpreadPreview
+                  issue={singleIssuePreview}
+                  singleArticleOnly
+                  locked={Boolean(issue.locked)}
+                  activeCommentId={activeCommentId}
+                  focusCommentRequest={focusCommentRequest}
+                  onStartComment={(d) => {
+                    onStartComment?.(d);
+                    setDrawer('comments');
+                  }}
+                  onSelectComment={(cid) => {
+                    onSelectComment?.(cid);
+                    setDrawer('comments');
+                  }}
+                />
+              }
             />
           ) : view === 'editor' ? (
             <div className="flex min-w-0 flex-1 overflow-hidden">
@@ -366,7 +382,21 @@ export function SimpleArticleMode({
             </div>
           ) : (
             <div className="flex min-w-0 flex-1 overflow-hidden">
-              <LiveSpreadPreview issue={singleIssuePreview} singleArticleOnly />
+              <LiveSpreadPreview
+                issue={singleIssuePreview}
+                singleArticleOnly
+                locked={Boolean(issue.locked)}
+                activeCommentId={activeCommentId}
+                focusCommentRequest={focusCommentRequest}
+                onStartComment={(d) => {
+                  onStartComment?.(d);
+                  setDrawer('comments');
+                }}
+                onSelectComment={(cid) => {
+                  onSelectComment?.(cid);
+                  setDrawer('comments');
+                }}
+              />
             </div>
           )}
 

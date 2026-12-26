@@ -59,18 +59,62 @@ export function findCommentRange(
       return candidates[0];
     }
 
-    // 3. Fallback: skúsiť nájsť začiatok quote naprieč inline formátovaním v jednom bloku
+    // 3. Fallback: normalizovať medzery/zalomenia a nájsť zhodu naprieč inline formátovaním v jednom bloku
+    const normalizeBlock = (raw: string): { norm: string; toRaw: number[] } => {
+      const chars: string[] = [];
+      const toRaw: number[] = [];
+      let inSpace = false;
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        if (/\s/.test(ch)) {
+          if (!inSpace && chars.length > 0) {
+            chars.push(' ');
+            toRaw.push(i);
+            inSpace = true;
+          }
+        } else {
+          chars.push(ch);
+          toRaw.push(i);
+          inSpace = false;
+        }
+      }
+      if (chars.length > 0 && chars[chars.length - 1] === ' ') {
+        chars.pop();
+        toRaw.pop();
+      }
+      return { norm: chars.join(''), toRaw };
+    };
+
     let found: { from: number; to: number } | null = null;
-    const prefix = quote.slice(0, Math.min(quote.length, 48));
+    const normQuote = quote.replace(/\s+/g, ' ').trim();
+    const prefix = normQuote.slice(0, Math.min(normQuote.length, 48));
     doc.descendants((node, pos) => {
       if (found || !node.isBlock || !node.isTextblock) return;
       const blockText = node.textContent;
-      const idx = blockText.indexOf(prefix);
-      if (idx === -1) return;
-      const start = pos + 1 + idx;
-      const end = Math.min(pos + 1 + blockText.length, start + quote.length);
-      if (end > start) {
-        found = { from: start, to: end };
+      const { norm, toRaw } = normalizeBlock(blockText);
+      const exactNormIdx = norm.indexOf(normQuote);
+      if (exactNormIdx !== -1) {
+        const startRaw = toRaw[exactNormIdx];
+        const endRaw = (toRaw[exactNormIdx + normQuote.length - 1] ?? startRaw) + 1;
+        const start = pos + 1 + startRaw;
+        const end = Math.min(pos + 1 + blockText.length, pos + 1 + endRaw);
+        if (end > start) {
+          found = { from: start, to: end };
+          return;
+        }
+      }
+      if (prefix.length >= 4) {
+        const pIdx = norm.indexOf(prefix);
+        if (pIdx !== -1) {
+          const startRaw = toRaw[pIdx];
+          const endNormIdx = Math.min(norm.length - 1, pIdx + normQuote.length - 1);
+          const endRaw = (toRaw[endNormIdx] ?? startRaw) + 1;
+          const start = pos + 1 + startRaw;
+          const end = Math.min(pos + 1 + blockText.length, pos + 1 + endRaw);
+          if (end > start) {
+            found = { from: start, to: end };
+          }
+        }
       }
     });
     if (found) return found;
