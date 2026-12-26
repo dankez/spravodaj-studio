@@ -23,8 +23,10 @@ Beží **lokálne / na VPS (Node.js)** aj priamo na **štandardnom WebSupport ho
 ## Funkcie a režimy
 
 - **Plné redakčné štúdio** + zjednodušený mód **1 článok** (`?mode=simple`).
-- **Split režim** (Editor + živý náhľad `155 × 227 mm`) s prepínateľným **reťazovým prepojením scrollovania (Chain)**.
-- **Plávajúci (sticky) toolbar editora:** Undo/Redo, odsek/zarážka (`Tab` / `Shift+Tab`), nadpisy, zoznamy, citáty, **Zbaviť formátovania** (odstránenie layoutových tabuliek, hlavičiek a piet).
+- **Split režim** (Editor + živý náhľad `155 × 227 mm`) s prepínateľným **reťazovým prepojením scrollovania (Chain)** a zbaliteľným pravým panelom (`Kontrola` / `Komentáre` / `AI`): na širokých obrazovkách (`≥ 1440 px`) sa otvorí automaticky, na užších sa zbalí do `40 px` ikonovej lišty vpravo a stav ukladá do `localStorage`.
+- **Plávajúci (sticky) toolbar editora:** Undo/Redo, odsek/zarážka (`Tab` / `Shift+Tab`), nadpisy, zoznamy, citáty, **Komentár**, **Zbaviť formátovania** (odstránenie layoutových tabuliek, hlavičiek a piet).
+- **Komentáre v štýle MS Word:** pridanie komentára k označenému textu (plávajúca ikona pri výbere aj tlačidlo v toolbare), vlákna odpovedí, stavy `Hotovo` / `Odmietnuť` / `Znovu otvoriť`, navigácia šípkami `Predchádzajúci` / `Ďalší`, kompaktné ikonové záložky v pravom paneli; komentáre sa ukladajú oddelene od textu článku, takže nezasahujú do exportov.
+- **Automatická detekcia perexu a čistenie importov:** prvý textový odsek sa pri importe a čistení automaticky povýši na **Perex**, odstraňujú sa layoutové Word tabuľky aj opakované hlavičky/päty.
 - **Inline obrázky:** vkladanie priamo medzi odseky s voľbou `1 stĺpec` / `Celá šírka` / `Celá strana max`.
 - **Kontrola chýb (Preflight):** filter závažností, kliknutie na chybu s presunom a **3× zvýrazneným bliknutím**, krokový **Sprievodca (Wizard)**.
 - **SK/CZ/HU pravopis a typografia:** podčiarkovanie v štýle Wordu (Node.js verzia s `nspell` SK prioritou + CZ fallbackom + vlastný slovník SSS).
@@ -103,5 +105,6 @@ server/        # Node.js / Express API, importéry, exportéry, Yjs WS, testy
 client/        # React + Vite + Tailwind + TipTap frontend
 php-backend/   # Čistý PHP 8 backend pre WebSupport (rovnaké /api/v1/* API)
 scripts/       # Build skripty pre WebSupport (dist/ a dist-php/)
+docs/          # Sprievodca testovaním (TESTOVANIE_SPRAVODAJ_STUDIO.md) a screenshoty
 .github/       # GitHub Actions workflow pre CMYK PDF/X-4 cez Typst + Ghostscript
 ```
