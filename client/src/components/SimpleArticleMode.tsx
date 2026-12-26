@@ -8,18 +8,21 @@ import {
   FilePlus2,
   FileUp,
   LogOut,
+  MessageSquare,
   Sparkles,
 } from 'lucide-react';
 import {
   runArticlePreflight,
   type AiAction,
   type Article,
+  type CommentStatus,
   type Issue,
   type PreflightIssue,
   type PublicUser,
 } from '@spravodaj/shared';
 import { ArticleEditor } from './ArticleEditor.js';
 import { ArticleExportMenu } from './ArticleExportMenu.js';
+import { CommentsPanel, type CommentDraft } from './CommentsPanel.js';
 import { SplitScrollView } from './SplitScrollView.js';
 import { ThemeToggleButton } from './ThemeToggleButton.js';
 import { LiveSpreadPreview } from './LiveSpreadPreview.js';
@@ -45,10 +48,20 @@ interface Props {
   onIgnore: (id: string) => void;
   onRestoreIgnored: () => void;
   onApplyAiAction: (action: AiAction) => void;
+  activeCommentId?: string | null;
+  pendingCommentDraft?: CommentDraft | null;
+  focusCommentRequest?: { id: string; seq: number } | null;
+  onStartComment?: (draft: CommentDraft) => void;
+  onSelectComment?: (id: string) => void;
+  onCancelCommentDraft?: () => void;
+  onCreateComment?: (draft: CommentDraft, text: string) => void;
+  onReplyComment?: (commentId: string, text: string) => void;
+  onSetCommentStatus?: (commentId: string, status: CommentStatus) => void;
+  onDeleteComment?: (commentId: string) => void;
 }
 
 type SimpleView = 'editor' | 'split' | 'preview';
-type DrawerTab = 'preflight' | 'ai' | null;
+type DrawerTab = 'preflight' | 'comments' | 'ai' | null;
 
 export function SimpleArticleMode({
   issue,
@@ -69,6 +82,16 @@ export function SimpleArticleMode({
   onIgnore,
   onRestoreIgnored,
   onApplyAiAction,
+  activeCommentId = null,
+  pendingCommentDraft = null,
+  focusCommentRequest = null,
+  onStartComment,
+  onSelectComment,
+  onCancelCommentDraft,
+  onCreateComment,
+  onReplyComment,
+  onSetCommentStatus,
+  onDeleteComment,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<SimpleView>('split');
@@ -179,9 +202,28 @@ export function SimpleArticleMode({
                     ? 'border-sss-700 bg-sss-50 text-sss-800'
                     : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
                 }`}
+                title="Kontrola článku"
+                aria-label="Kontrola článku"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Kontrola ({activeCount})
+                <span className="font-mono text-[11px]">{activeCount}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawer((d) => (d === 'comments' ? null : 'comments'))}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold ${
+                  drawer === 'comments'
+                    ? 'border-sss-700 bg-sss-50 text-sss-800'
+                    : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
+                }`}
+                title="Komentáre"
+                aria-label="Komentáre"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span className="font-mono text-[11px]">
+                  {(article.comments || []).filter((c) => c.status === 'open').length}
+                </span>
               </button>
 
               <button
@@ -195,7 +237,7 @@ export function SimpleArticleMode({
                 title="AI Redaktor"
                 aria-label="AI Redaktor"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="sss-ai-icon h-3.5 w-3.5" />
               </button>
 
               <ArticleExportMenu
@@ -285,6 +327,16 @@ export function SimpleArticleMode({
                   onFixTypography={onFixTypography}
                   onUploadMedia={onUploadMedia}
                   onOpenAi={() => setDrawer('ai')}
+                  activeCommentId={activeCommentId}
+                  focusCommentRequest={focusCommentRequest}
+                  onStartComment={(d) => {
+                    onStartComment?.(d);
+                    setDrawer('comments');
+                  }}
+                  onSelectComment={(cid) => {
+                    onSelectComment?.(cid);
+                    setDrawer('comments');
+                  }}
                 />
               }
               right={<LiveSpreadPreview issue={singleIssuePreview} singleArticleOnly />}
@@ -300,6 +352,16 @@ export function SimpleArticleMode({
                 onFixTypography={onFixTypography}
                 onUploadMedia={onUploadMedia}
                 onOpenAi={() => setDrawer('ai')}
+                activeCommentId={activeCommentId}
+                focusCommentRequest={focusCommentRequest}
+                onStartComment={(d) => {
+                  onStartComment?.(d);
+                  setDrawer('comments');
+                }}
+                onSelectComment={(cid) => {
+                  onSelectComment?.(cid);
+                  setDrawer('comments');
+                }}
               />
             </div>
           ) : (
@@ -309,7 +371,7 @@ export function SimpleArticleMode({
           )}
 
           {drawer && (
-            <aside className="no-print flex w-72 shrink-0 flex-col border-l border-stone-200 bg-white">
+            <aside className="sss-sidebar no-print flex w-72 shrink-0 flex-col border-l border-stone-300">
               {drawer === 'preflight' ? (
                 <PreflightPanel
                   findings={articlePreflight}
@@ -320,6 +382,19 @@ export function SimpleArticleMode({
                   onResolveField={onResolveField}
                   onIgnore={onIgnore}
                   onRestoreIgnored={onRestoreIgnored}
+                />
+              ) : drawer === 'comments' ? (
+                <CommentsPanel
+                  comments={article.comments || []}
+                  activeCommentId={activeCommentId}
+                  pendingDraft={pendingCommentDraft}
+                  locked={Boolean(issue.locked)}
+                  onSelectComment={(cid) => onSelectComment?.(cid)}
+                  onCancelDraft={() => onCancelCommentDraft?.()}
+                  onCreateComment={(d, t) => onCreateComment?.(d, t)}
+                  onReplyComment={(cid, t) => onReplyComment?.(cid, t)}
+                  onSetStatus={(cid, st) => onSetCommentStatus?.(cid, st)}
+                  onDeleteComment={(cid) => onDeleteComment?.(cid)}
                 />
               ) : (
                 <AiAssistantPanel

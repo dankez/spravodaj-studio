@@ -3,6 +3,7 @@ import {
   Check,
   List,
   Loader2,
+  MessageSquarePlus,
   Plus,
   Sparkles,
   Table2,
@@ -23,6 +24,7 @@ interface Props {
   y: number;
   onReplace: (html: string) => void;
   onInsertAfter: (html: string) => void;
+  onAddComment?: () => void;
   onExpandChange?: (expanded: boolean) => void;
   onClose: () => void;
 }
@@ -67,6 +69,7 @@ export function InlineAiMenu({
   y,
   onReplace,
   onInsertAfter,
+  onAddComment,
   onExpandChange,
   onClose,
 }: Props) {
@@ -111,26 +114,48 @@ export function InlineAiMenu({
 
   if (!expanded) {
     return (
-      <button
-        type="button"
-        onMouseDown={(e) => {
-          // Neodobrať výber textu v editore pri kliknutí na AI ikonku
-          e.preventDefault();
-        }}
-        onClick={() => {
-          setExpanded(true);
-          onExpandChange?.(true);
-        }}
-        className="fixed z-50 inline-flex items-center gap-1 rounded-full border border-sss-700 bg-sss-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg transition hover:scale-105 hover:bg-sss-800"
+      <div
+        className="fixed z-50 inline-flex items-center gap-1"
         style={{
-          left: Math.min(window.innerWidth - 88, Math.max(8, x + 8)),
+          left: Math.min(window.innerWidth - 170, Math.max(8, x + 8)),
           top: Math.max(8, y - 34),
         }}
-        title="Upraviť označený text pomocou AI"
       >
-        <Sparkles className="h-3 w-3" />
-        AI
-      </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            // Neodobrať výber textu v editore pri kliknutí na AI ikonku
+            e.preventDefault();
+          }}
+          onClick={() => {
+            setExpanded(true);
+            onExpandChange?.(true);
+          }}
+          className="inline-flex items-center gap-1 rounded-full border border-sss-700 bg-sss-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg transition hover:scale-105 hover:bg-sss-800"
+          title="Upraviť označený text pomocou AI"
+        >
+          <Sparkles className="h-3 w-3" />
+          AI
+        </button>
+        {onAddComment && (
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={() => {
+              onAddComment();
+              onClose();
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-lg transition hover:scale-105 hover:bg-amber-100"
+            title="Pridať komentár k označenému textu"
+            aria-label="Pridať komentár k označenému textu"
+          >
+            <MessageSquarePlus className="h-3 w-3" />
+            Komentár
+          </button>
+        )}
+      </div>
     );
   }
 

@@ -51,6 +51,28 @@ export interface MediaAsset {
   createdAt: string;
 }
 
+export type CommentStatus = 'open' | 'done' | 'rejected';
+
+export interface ArticleCommentReply {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ArticleComment {
+  id: string;
+  quote: string;
+  from?: number;
+  to?: number;
+  author: string;
+  text: string;
+  status: CommentStatus;
+  replies: ArticleCommentReply[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Article {
   id: string;
   rubric: string;
@@ -61,6 +83,7 @@ export interface Article {
   bodyHtml: string;
   language: TypographyLanguage;
   images: MediaAsset[];
+  comments?: ArticleComment[];
   status: ArticleStatus;
   order: number;
   notes: string;

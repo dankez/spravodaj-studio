@@ -27,6 +27,7 @@ import {
   Redo2,
   IndentIncrease,
   IndentDecrease,
+  MessageSquarePlus,
   X,
 } from 'lucide-react';
 import {
@@ -38,6 +39,12 @@ import {
 } from '@spravodaj/shared';
 import { api, type LintFinding } from '../api.js';
 import { WordLintExtension, wordLintPluginKey } from './WordLintExtension.js';
+import {
+  WordCommentExtension,
+  findCommentRange,
+  wordCommentPluginKey,
+} from './WordCommentExtension.js';
+import type { CommentDraft } from './CommentsPanel.js';
 import { InlineAiMenu } from './InlineAiMenu.js';
 import { SssFigureExtension, type SssFigureStorage } from './SssFigureExtension.js';
 import { ArticleExportMenu } from './ArticleExportMenu.js';
@@ -68,6 +75,10 @@ interface Props {
   onUploadMedia: (file: File) => Promise<void>;
   onOpenAi: () => void;
   onPrintPdf?: () => void;
+  activeCommentId?: string | null;
+  focusCommentRequest?: { id: string; seq: number } | null;
+  onStartComment?: (draft: CommentDraft) => void;
+  onSelectComment?: (commentId: string) => void;
 }
 
 export function ArticleEditor({
@@ -80,6 +91,10 @@ export function ArticleEditor({
   onUploadMedia,
   onOpenAi,
   onPrintPdf,
+  activeCommentId = null,
+  focusCommentRequest = null,
+  onStartComment,
+  onSelectComment,
 }: Props) {
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const lastArticleIdRef = useRef(article.id);
@@ -101,6 +116,7 @@ export function ArticleEditor({
       TableHeader,
       TableCell,
       WordLintExtension,
+      WordCommentExtension,
       SssFigureExtension,
     ],
     content: article.bodyHtml,
@@ -233,7 +249,78 @@ export function ArticleEditor({
     };
   }, [article.id, article.bodyHtml, article.language, lintEnabled, editor]);
 
+  // Synchronizácia komentárov a aktívneho komentára do ProseMirror dekorácií
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dispatch(
+      editor.state.tr.setMeta(wordCommentPluginKey, {
+        comments: article.comments || [],
+        activeId: activeCommentId,
+      }),
+    );
+  }, [editor, article.id, article.comments, activeCommentId]);
+
+  // Skok a zvýraznenie vybraného komentára v texte článku
+  useEffect(() => {
+    if (!editor || !focusCommentRequest) return;
+    const target = (article.comments || []).find((c) => c.id === focusCommentRequest.id);
+    if (!target) return;
+    const range = findCommentRange(editor.state.doc, target);
+    if (!range) return;
+    try {
+      const domAt = editor.view.domAtPos(range.from);
+      const el =
+        (domAt.node instanceof HTMLElement ? domAt.node : domAt.node.parentElement) || null;
+      const marked = editor.view.dom.querySelector<HTMLElement>(
+        `[data-comment-id="${target.id}"]`,
+      );
+      (marked || el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch {
+      // ignore scroll errors
+    }
+  }, [editor, focusCommentRequest, article.comments]);
+
+  const handleStartCommentAtCursor = () => {
+    if (!editor || !onStartComment || locked) return;
+    const { state } = editor;
+    const { from, to, empty } = state.selection;
+    let cFrom = from;
+    let cTo = to;
+    let quote = '';
+    if (!empty && to > from) {
+      quote = state.doc.textBetween(from, to, ' ').trim();
+    } else {
+      // Rovnaké správanie ako MS Word: ak nie je nič označené, zober aktuálne slovo alebo začiatok odseku
+      const $pos = state.selection.$from;
+      const parentText = $pos.parent.textContent;
+      const offset = $pos.parentOffset;
+      if (parentText.trim().length > 0) {
+        const leftPart = parentText.slice(0, offset);
+        const rightPart = parentText.slice(offset);
+        const wordLeft = leftPart.match(/[^\s.,;:!?()„“"–—]+$/)?.[0] || '';
+        const wordRight = rightPart.match(/^[^\s.,;:!?()„“"–—]+/)?.[0] || '';
+        const word = wordLeft + wordRight;
+        if (word.length > 0) {
+          cFrom = $pos.start() + offset - wordLeft.length;
+          cTo = cFrom + word.length;
+          quote = word;
+        } else {
+          const snippetLen = Math.min(parentText.length, 60);
+          cFrom = $pos.start();
+          cTo = $pos.start() + snippetLen;
+          quote = parentText.slice(0, snippetLen).trim();
+        }
+      }
+    }
+    onStartComment({ quote, from: cFrom, to: cTo });
+  };
+
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const commentEl = (e.target as HTMLElement)?.closest('[data-comment-id]') as HTMLElement | null;
+    if (commentEl && onSelectComment) {
+      const cid = commentEl.getAttribute('data-comment-id');
+      if (cid) onSelectComment(cid);
+    }
     const target = (e.target as HTMLElement)?.closest('[data-lint-word]') as HTMLElement | null;
     if (!target) {
       setPopover(null);
@@ -589,6 +676,21 @@ export function ArticleEditor({
               >
                 <IndentDecrease className="h-4 w-4" />
               </button>
+              {onStartComment && (
+                <>
+                  <span className="mx-1 h-5 w-px bg-stone-300" />
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={handleStartCommentAtCursor}
+                    className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 p-1.5 text-amber-800 hover:bg-amber-100 disabled:opacity-35"
+                    title="Pridať komentár k označenému textu alebo kurzoru"
+                    aria-label="Pridať komentár"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </button>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -658,6 +760,16 @@ export function ArticleEditor({
               aiExpandedRef.current = false;
               setSelectionAi(null);
             }}
+            onAddComment={
+              onStartComment
+                ? () =>
+                    onStartComment({
+                      quote: selectionAi.text,
+                      from: selectionAi.from,
+                      to: selectionAi.to,
+                    })
+                : undefined
+            }
             onExpandChange={(exp) => {
               aiExpandedRef.current = exp;
             }}

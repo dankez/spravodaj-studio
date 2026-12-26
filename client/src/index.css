@@ -315,6 +315,45 @@ html.dark .sss-brand-badge {
   cursor: pointer;
 }
 
+/* MS Word-style zvýraznenie komentovaných pasáží */
+.sss-comment-highlight {
+  background-color: rgba(251, 191, 36, 0.28);
+  border-bottom: 2px solid #d97706;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.sss-comment-highlight:hover {
+  background-color: rgba(251, 191, 36, 0.45);
+}
+
+.sss-comment-highlight-active {
+  background-color: rgba(245, 158, 11, 0.48) !important;
+  border-bottom: 2px solid #b45309 !important;
+  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.35);
+}
+
+.sss-comment-highlight-resolved {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-bottom: 1px dashed rgba(5, 150, 105, 0.65);
+}
+
+html.dark .sss-comment-highlight {
+  background-color: rgba(245, 158, 11, 0.22);
+  border-bottom-color: #f59e0b;
+}
+
+html.dark .sss-comment-highlight-active {
+  background-color: rgba(245, 158, 11, 0.42) !important;
+  border-bottom-color: #fbbf24 !important;
+}
+
+html.dark .sss-comment-highlight-resolved {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-bottom-color: rgba(52, 211, 153, 0.6);
+}
+
 /* Reálny tlačový náhľad a export cez prehliadač (155 × 227 mm) */
 .sss-page-sheet {
   width: 155mm;
