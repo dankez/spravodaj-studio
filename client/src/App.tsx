@@ -12,6 +12,8 @@ import {
   Plus,
   Lock,
   MessageSquare,
+  PanelRightClose,
+  PanelRightOpen,
   Unlock,
   Trash2,
   LogOut,
@@ -94,6 +96,17 @@ export function App() {
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('editor');
   const [rightPanel, setRightPanel] = useState<RightPanel>('preflight');
+  const [editorSidebarOpen, setEditorSidebarOpen] = useState(true);
+  const [splitSidebarOpen, setSplitSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('spravodaj_split_sidebar_v1');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      // ignore
+    }
+    return typeof window !== 'undefined' ? window.innerWidth >= 1440 : false;
+  });
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -647,17 +660,36 @@ export function App() {
   const selectedComments: ArticleComment[] = selectedArticle?.comments || [];
   const openCommentsCount = selectedComments.filter((c) => c.status === 'open').length;
 
+  const isRightSidebarOpen = tab === 'split' ? splitSidebarOpen : editorSidebarOpen;
+
+  const setRightSidebarOpen = useCallback(
+    (open: boolean) => {
+      if (tab === 'split') {
+        setSplitSidebarOpen(open);
+        try {
+          localStorage.setItem('spravodaj_split_sidebar_v1', open ? '1' : '0');
+        } catch {
+          // ignore
+        }
+      } else {
+        setEditorSidebarOpen(open);
+      }
+    },
+    [tab],
+  );
+
   const handleStartComment = (draft: CommentDraft) => {
     setPendingCommentDraft(draft);
     setActiveCommentId(null);
     setRightPanel('comments');
-    if (tab === 'split') setTab('editor');
+    setRightSidebarOpen(true);
   };
 
   const handleSelectComment = (commentId: string) => {
     setActiveCommentId(commentId);
     setFocusCommentRequest((prev) => ({ id: commentId, seq: (prev?.seq ?? 0) + 1 }));
     setRightPanel('comments');
+    setRightSidebarOpen(true);
   };
 
   const handleCreateComment = (draft: CommentDraft, text: string) => {
@@ -1052,8 +1084,8 @@ export function App() {
                     onFixTypography={handleFixTypography}
                     onUploadMedia={handleUploadMedia}
                     onOpenAi={() => {
-                      setTab('editor');
                       setRightPanel('ai');
+                      setRightSidebarOpen(true);
                     }}
                     onPrintPdf={() => handlePrintSingleArticle(selectedArticle.id)}
                     activeCommentId={activeCommentId}
@@ -1078,7 +1110,10 @@ export function App() {
                 onStripFormatting={handleStripFormatting}
                 onFixTypography={handleFixTypography}
                 onUploadMedia={handleUploadMedia}
-                onOpenAi={() => setRightPanel('ai')}
+                onOpenAi={() => {
+                  setRightPanel('ai');
+                  setRightSidebarOpen(true);
+                }}
                 onPrintPdf={() => handlePrintSingleArticle(selectedArticle.id)}
                 activeCommentId={activeCommentId}
                 focusCommentRequest={focusCommentRequest}
@@ -1092,98 +1127,186 @@ export function App() {
             </div>
           )}
 
-          {/* Pravý panel: Kompaktné ikonové záložky Kontrola / Komentáre / AI */}
-          {tab === 'editor' && (
-            <aside className="sss-sidebar flex w-72 shrink-0 flex-col border-l border-stone-300">
-              <div className="flex border-b border-stone-300" role="tablist" aria-label="Pravý panel">
+          {/* Pravý panel: Kompaktné ikonové záložky Kontrola / Komentáre / AI (v Split režime zbaliteľný do bočnej lišty) */}
+          {(tab === 'editor' || tab === 'split') &&
+            (isRightSidebarOpen ? (
+              <aside className="sss-sidebar flex w-72 shrink-0 flex-col border-l border-stone-300">
+                <div className="flex border-b border-stone-300" role="tablist" aria-label="Pravý panel">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={rightPanel === 'preflight'}
+                    aria-label={`Kontrola (${activePreflight.length})`}
+                    title={`Kontrola (${errorCount > 0 ? `${errorCount} chýb` : `${activePreflight.length} položiek`})`}
+                    onClick={() => setRightPanel('preflight')}
+                    className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition ${
+                      rightPanel === 'preflight'
+                        ? 'border-b-2 border-sss-700 bg-white text-sss-800'
+                        : 'text-stone-600 hover:bg-stone-100'
+                    }`}
+                  >
+                    <AlertTriangle className={`h-4 w-4 ${errorCount > 0 ? 'text-red-600' : ''}`} />
+                    <span className="font-mono text-[11px] tabular-nums">
+                      {errorCount > 0 ? `${errorCount}!` : activePreflight.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={rightPanel === 'comments'}
+                    aria-label={`Komentáre (${openCommentsCount})`}
+                    title={`Komentáre (${openCommentsCount} otvorených / ${selectedComments.length} spolu)`}
+                    onClick={() => setRightPanel('comments')}
+                    className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition ${
+                      rightPanel === 'comments'
+                        ? 'border-b-2 border-sss-700 bg-white text-sss-800'
+                        : 'text-stone-600 hover:bg-stone-100'
+                    }`}
+                  >
+                    <MessageSquare className={`h-4 w-4 ${openCommentsCount > 0 ? 'text-amber-600' : ''}`} />
+                    <span className="font-mono text-[11px] tabular-nums">{openCommentsCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={rightPanel === 'ai'}
+                    aria-label="AI Redaktor"
+                    title="AI Redaktor"
+                    onClick={() => setRightPanel('ai')}
+                    className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition ${
+                      rightPanel === 'ai'
+                        ? 'border-b-2 border-sss-700 bg-white text-sss-800'
+                        : 'text-stone-600 hover:bg-stone-100'
+                    }`}
+                  >
+                    <Sparkles className="sss-ai-icon h-4 w-4" />
+                    <span className="text-[11px]">AI</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightSidebarOpen(false)}
+                    title="Skryť pravý panel"
+                    aria-label="Skryť pravý panel"
+                    className="flex w-9 shrink-0 items-center justify-center border-l border-stone-200 text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                  >
+                    <PanelRightClose className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {rightPanel === 'preflight' ? (
+                  <PreflightPanel
+                    findings={preflight}
+                    ignoredIds={ignoredPreflightIds}
+                    locked={Boolean(activeIssue.locked)}
+                    onSelectArticle={(id) => setSelectedArticleId(id)}
+                    onFocusIssue={handleFocusPreflightIssue}
+                    onQuickFix={(item) => handleQuickFix(item)}
+                    onResolveField={handleResolvePreflightField}
+                    onIgnore={handleIgnorePreflight}
+                    onRestoreIgnored={handleRestoreIgnoredPreflight}
+                    onGoToExport={() => setTab('export')}
+                  />
+                ) : rightPanel === 'comments' ? (
+                  <CommentsPanel
+                    comments={selectedComments}
+                    activeCommentId={activeCommentId}
+                    pendingDraft={pendingCommentDraft}
+                    locked={Boolean(activeIssue.locked)}
+                    onSelectComment={handleSelectComment}
+                    onCancelDraft={() => setPendingCommentDraft(null)}
+                    onCreateComment={handleCreateComment}
+                    onReplyComment={handleReplyComment}
+                    onSetStatus={handleSetCommentStatus}
+                    onDeleteComment={handleDeleteComment}
+                  />
+                ) : (
+                  <AiAssistantPanel
+                    issueId={activeIssue.id}
+                    article={selectedArticle}
+                    locked={Boolean(activeIssue.locked)}
+                    onApplyAction={handleApplyAiAction}
+                  />
+                )}
+              </aside>
+            ) : (
+              <aside
+                className="sss-sidebar flex w-10 shrink-0 flex-col items-center gap-2 border-l border-stone-300 py-2"
+                aria-label="Pravý panel (zbalený)"
+              >
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={rightPanel === 'preflight'}
-                  aria-label={`Kontrola (${activePreflight.length})`}
+                  onClick={() => setRightSidebarOpen(true)}
+                  title="Rozbaliť pravý panel"
+                  aria-label="Rozbaliť pravý panel"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                >
+                  <PanelRightOpen className="h-4 w-4" />
+                </button>
+                <div className="h-px w-6 bg-stone-200" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRightPanel('preflight');
+                    setRightSidebarOpen(true);
+                  }}
                   title={`Kontrola (${errorCount > 0 ? `${errorCount} chýb` : `${activePreflight.length} položiek`})`}
-                  onClick={() => setRightPanel('preflight')}
-                  className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition ${
+                  aria-label={`Otvoriť kontrolu (${activePreflight.length})`}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-md transition ${
                     rightPanel === 'preflight'
-                      ? 'border-b-2 border-sss-700 bg-white text-sss-800'
-                      : 'text-stone-600 hover:bg-stone-100'
+                      ? 'bg-sss-50 text-sss-800'
+                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                   }`}
                 >
                   <AlertTriangle className={`h-4 w-4 ${errorCount > 0 ? 'text-red-600' : ''}`} />
-                  <span className="font-mono text-[11px] tabular-nums">
-                    {errorCount > 0 ? `${errorCount}!` : activePreflight.length}
-                  </span>
+                  {activePreflight.length > 0 && (
+                    <span
+                      className={`absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-0.5 font-mono text-[9px] font-bold leading-none text-white ${
+                        errorCount > 0 ? 'bg-red-600' : 'bg-stone-600'
+                      }`}
+                    >
+                      {errorCount > 0 ? errorCount : activePreflight.length}
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={rightPanel === 'comments'}
-                  aria-label={`Komentáre (${openCommentsCount})`}
+                  onClick={() => {
+                    setRightPanel('comments');
+                    setRightSidebarOpen(true);
+                  }}
                   title={`Komentáre (${openCommentsCount} otvorených / ${selectedComments.length} spolu)`}
-                  onClick={() => setRightPanel('comments')}
-                  className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition ${
+                  aria-label={`Otvoriť komentáre (${openCommentsCount})`}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-md transition ${
                     rightPanel === 'comments'
-                      ? 'border-b-2 border-sss-700 bg-white text-sss-800'
-                      : 'text-stone-600 hover:bg-stone-100'
+                      ? 'bg-sss-50 text-sss-800'
+                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                   }`}
                 >
                   <MessageSquare className={`h-4 w-4 ${openCommentsCount > 0 ? 'text-amber-600' : ''}`} />
-                  <span className="font-mono text-[11px] tabular-nums">{openCommentsCount}</span>
+                  {openCommentsCount > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-amber-600 px-0.5 font-mono text-[9px] font-bold leading-none text-white">
+                      {openCommentsCount}
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={rightPanel === 'ai'}
-                  aria-label="AI Redaktor"
+                  onClick={() => {
+                    setRightPanel('ai');
+                    setRightSidebarOpen(true);
+                  }}
                   title="AI Redaktor"
-                  onClick={() => setRightPanel('ai')}
-                  className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition ${
+                  aria-label="Otvoriť AI Redaktor"
+                  className={`flex h-8 w-8 items-center justify-center rounded-md transition ${
                     rightPanel === 'ai'
-                      ? 'border-b-2 border-sss-700 bg-white text-sss-800'
-                      : 'text-stone-600 hover:bg-stone-100'
+                      ? 'bg-sss-50 text-sss-800'
+                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                   }`}
                 >
                   <Sparkles className="sss-ai-icon h-4 w-4" />
-                  <span className="text-[11px]">AI</span>
                 </button>
-              </div>
-
-              {rightPanel === 'preflight' ? (
-                <PreflightPanel
-                  findings={preflight}
-                  ignoredIds={ignoredPreflightIds}
-                  locked={Boolean(activeIssue.locked)}
-                  onSelectArticle={(id) => setSelectedArticleId(id)}
-                  onFocusIssue={handleFocusPreflightIssue}
-                  onQuickFix={(item) => handleQuickFix(item)}
-                  onResolveField={handleResolvePreflightField}
-                  onIgnore={handleIgnorePreflight}
-                  onRestoreIgnored={handleRestoreIgnoredPreflight}
-                  onGoToExport={() => setTab('export')}
-                />
-              ) : rightPanel === 'comments' ? (
-                <CommentsPanel
-                  comments={selectedComments}
-                  activeCommentId={activeCommentId}
-                  pendingDraft={pendingCommentDraft}
-                  locked={Boolean(activeIssue.locked)}
-                  onSelectComment={handleSelectComment}
-                  onCancelDraft={() => setPendingCommentDraft(null)}
-                  onCreateComment={handleCreateComment}
-                  onReplyComment={handleReplyComment}
-                  onSetStatus={handleSetCommentStatus}
-                  onDeleteComment={handleDeleteComment}
-                />
-              ) : (
-                <AiAssistantPanel
-                  issueId={activeIssue.id}
-                  article={selectedArticle}
-                  locked={Boolean(activeIssue.locked)}
-                  onApplyAction={handleApplyAiAction}
-                />
-              )}
-            </aside>
-          )}
+              </aside>
+            ))}
         </div>
       ) : tab === 'cover' ? (
         <CoverEditor
